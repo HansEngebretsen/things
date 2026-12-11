@@ -32,7 +32,11 @@ void main(){
   vec2 dv = (sv - uRef.xy) / uRef.zw;                    // the drawing's own uv
   vec2 oo = max(max(-dv, dv - 1.0), 0.0) * uRef.zw; float odd = length(vec2(oo.x * 1.3333, oo.y));   // outside the drawing's frame
   float d = (texture2D(uDist, clamp(dv, 0.0, 1.0)).r + (od + odd) * 0.9) / max(uReach, 1.0);   // 0 on the drawing's element, 1 far from it
-  float dd = d + (n(v * 7.0 + uSeed * 1.7) - 0.5) * 0.12 + (n(v * 29.0 - uSeed) - 0.5) * 0.05;   // wobbly, hand-made
+  // the wobble's noise in square cells: on a wide band v runs 3-4x further per uv across than down, and the noise sampled
+  // in v smeared the front into long horizontal streaks (the water taxi's dark wings, Hans 10 Dec: "doesn't transition right")
+  // (in the stage's own uv, as a header without a band has it)
+  vec2 nv = sv;
+  float dd = d + (n(nv * 7.0 + uSeed * 1.7) - 0.5) * 0.12 + (n(nv * 29.0 - uSeed) - 0.5) * 0.05;   // wobbly, hand-made
   float span = 1.25;
   if (uFx == 1 || uFx == 2) span = 1.6; else if (uFx == 3) span = 1.3; else if (uFx == 4 || uFx == 5) span = 1.8;
   else if (uFx == 6) span = 1.15; else if (uFx == 7) span = 1.4;
@@ -86,7 +90,10 @@ void main(){
     // on a dark app the first fill (its own dark) hugs the drawing's lines, so they read as thick navy marker smears
     // (krakentix, review 2): there the real picture itself fades in over a long, soft ramp behind the front (no band of
     // flat dark around the lines), the blue lines alone ahead of it
-    if (uDark > 0.5) { col = real.rgb; fill = f1 * (1.0 - smoothstep(front - 0.62, front - 0.12, dd)); }
+    // on a wide band the ramp is shorter: that band is mostly its own flat dark, and the long one came up there as a grey
+    // smoke round the widget that took most of a second to clear (the water taxi, 10 Dec)
+    float r0 = uWide > 0.5 ? 0.30 : 0.62, r1 = uWide > 0.5 ? 0.03 : 0.12;
+    if (uDark > 0.5) { col = real.rgb; fill = f1 * (1.0 - smoothstep(front - r0, front - r1, dd)); }
   } else if (uFx == 5) {                                // LINE TRACE: the header first draws itself as ink lines, then colours in
     vec2 o = uTexel * 1.5;
     float l00 = dot(texture2D(uReal, R(v + vec2(-o.x, -o.y))).rgb, vec3(0.333)), l10 = dot(texture2D(uReal, R(v + vec2(0.0, -o.y))).rgb, vec3(0.333));
